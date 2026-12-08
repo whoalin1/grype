@@ -417,6 +417,16 @@ func (s *operatingSystemStore) searchForOSExactVersions(query *gorm.DB, d OSSpec
 			return result, err
 		}
 
+		// channel-specific vulnerability data is published per release and never applies to another
+		// release of the same major version: RHEL EUS branches are independent (a fix published for
+		// the 9.2 EUS track was never released for 9.3), and the same holds for other channels such
+		// as Ubuntu ESM. Falling back to another minor's channel data would report fixes the host
+		// cannot actually install, so the any-minor fallback is not valid for channel queries.
+		// Mainline results for such hosts come from the channel-less specifier used alongside.
+		if d.Channel != "" {
+			return nil, nil
+		}
+
 		// fallback to major version for any minor version
 		majorQuery := query.Session(&gorm.Session{}).Where("major_version = ?", d.MajorVersion)
 		result, err = handleQuery(majorQuery, "major version with any minor version")
